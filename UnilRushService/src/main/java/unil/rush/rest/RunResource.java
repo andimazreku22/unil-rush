@@ -7,6 +7,8 @@ import jakarta.ws.rs.core.MediaType;
 import unil.rush.domain.DefeatCause;
 import unil.rush.domain.Faculty;
 import unil.rush.domain.Run;
+import unil.rush.domain.RunEvent;
+import unil.rush.domain.WarningCause;
 import unil.rush.domain.RunStatus;
 import unil.rush.state.ApplicationState;
 
@@ -64,12 +66,21 @@ public class RunResource {
 
     }
 
+    @GET
+    @Path("/{id}/events")
+    @Produces(MediaType.APPLICATION_JSON)
+    public List<RunEvent> getRunEvents(@PathParam("id") UUID id) {
+        List<RunEvent> events = state.getRunEvents(id);
+        if (events == null) throw new NotFoundException("Run not found");
+        return events;
+    }
+
     @Path("/{id}/warnings")
     @Produces(MediaType.APPLICATION_JSON)
     @POST
-    public Run addWarning(@PathParam("id") UUID id) {
+    public Run addWarning(@PathParam("id") UUID id, @QueryParam("cause") WarningCause cause) {
         try {
-            boolean test = state.addWarning(id);
+            boolean test = state.addWarning(id, cause);
             if (test == false)
                 throw new NotFoundException("Run not found");
             else

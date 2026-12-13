@@ -7,11 +7,14 @@ import org.primefaces.PrimeFaces;
 import unil.rush.client.UnilRushClient;
 import unil.rush.domain.DefeatCause;
 import unil.rush.domain.Run;
+import unil.rush.domain.RunEvent;
+import unil.rush.domain.WarningCause;
 import unil.rush.domain.RunStatus;
 import unil.rush.domain.Weather;
 
 import java.io.Serializable;
 import java.util.UUID;
+import java.util.List;
 
 @SessionScoped
 @Named
@@ -25,6 +28,19 @@ public class PlayBean implements Serializable {
     private Run currentRun;
     private Weather weather;
     private String message;
+    private List<RunEvent> events = List.of();
+
+    public List<RunEvent> getEvents() {
+        return events;
+    }
+
+    private void refreshEvents() {
+        try {
+            events = currentRun == null ? List.of() : client.getRunEvents(currentRun.getRunID());
+        } catch (RuntimeException e) {
+            events = List.of();
+        }
+    }
     // le jeu (tout est dans Jeu.java)
     private Jeu jeu = new Jeu();
 
@@ -47,6 +63,17 @@ public class PlayBean implements Serializable {
     public void newRun()
     {
         UUID playerId = loginBean.getCurrentPlayer().getPlayerID();
+        if (currentRun != null && currentRun.getStatus() == RunStatus.IN_PROGRESS
+                && playerId.equals(currentRun.getPlayerID())) {
+            Run abandoned = client.abandon(currentRun.getRunID());
+            if (abandoned == null) {
+                problemeServeur("impossible d'abandonner cette partie");
+                return;
+            }
+            currentRun = abandoned;
+            jeu.finDePartie(currentRun);
+            refreshEvents();
+        }
         Run run = client.createRun(playerId);
 
         if (run == null)
@@ -54,8 +81,10 @@ public class PlayBean implements Serializable {
         else
         {
             currentRun = run;
+            refreshEvents();
             // la météo c'est juste pour le décor
-            weather = client.getWeather();
+            try { weather = client.getWeather(); }
+            catch (RuntimeException e) { weather = Weather.CLEAR; }
             message = null;
             jeu.preparerJournee(currentRun, weather);
         }
@@ -78,9 +107,9 @@ public class PlayBean implements Serializable {
         {
             // on dit au serveur ce qui s'est passé
             if (evenement.equals("arrive") && jeu.isEnRetard())
-                warning();
+                warning(WarningCause.LATE);
             if (evenement.equals("chope"))
-                warning();
+                warning(WarningCause.CAUGHT);
             if (evenement.equals("trou"))
                 fell();
             if (evenement.equals("gagne"))
@@ -119,21 +148,23 @@ public class PlayBean implements Serializable {
         else
         {
             currentRun = run;
+            refreshEvents();
             message = null;
         }
     }
 
     // en retard au cours ou chopé par le prof avec l'ordi (au 3e le serveur met EXPELLED)
-    public void warning()
+    public void warning(WarningCause cause)
     {
         if (currentRun == null)
             return;
-        Run run = client.addWarning(currentRun.getRunID());
+        Run run = client.addWarning(currentRun.getRunID(), cause);
         if(run == null)
             problemeServeur("impossible d'ajouter un avertissement");
         else
         {
             currentRun = run;
+            refreshEvents();
             message = null;
         }
     }
@@ -149,6 +180,7 @@ public class PlayBean implements Serializable {
         else
         {
             currentRun = run;
+            refreshEvents();
             message = null;
         }
     }
@@ -163,8 +195,9 @@ public class PlayBean implements Serializable {
         else
         {
             currentRun = run;
-            // on relance direct une nouvelle partie
-            newRun();
+            refreshEvents();
+            jeu.finDePartie(currentRun);
+            message = "Partie abandonnée";
         }
     }
 
@@ -173,6 +206,7 @@ public class PlayBean implements Serializable {
     {
         message = texte + " : relance une nouvelle partie";
         currentRun = null;
+        events = List.of();
         jeu.finDePartie(null);
     }
 

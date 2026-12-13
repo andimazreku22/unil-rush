@@ -1,13 +1,24 @@
 package unil.rush.domain;
+import jakarta.persistence.*;
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.mindrot.jbcrypt.BCrypt;
 
-public class Player {
-    private UUID playerID;
+@Entity
+@Table(name = "players")
+public class Player implements Serializable {
+    @Id
+    @Column(name = "player_id", length = 36)
+    private String playerID;
+    @Column(nullable = false, unique = true, length = 20)
     private String username;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
     private Faculty faculty;
+    @Column(name = "password_hash", nullable = false, length = 60)
     private String passwordHash;
+    @Column(nullable = false, length = 255)
     private String avatar= "default";
 
     public Player()
@@ -51,11 +62,11 @@ public class Player {
     }
     public UUID getPlayerID()
     {
-        return playerID;
+        return playerID == null ? null : UUID.fromString(playerID);
     }
     public  void setPlayerID(UUID playerID)
     {
-        this.playerID=playerID;
+        this.playerID = playerID == null ? null : playerID.toString();
     }
     public void setPassword(String password)
     {
@@ -68,6 +79,8 @@ public class Player {
             throw new IllegalArgumentException("le mot de passe a dépasser le nombre d'octet protégé");
         this.passwordHash = BCrypt.hashpw(password,BCrypt.gensalt());
     }
+    public boolean hasPassword() { return passwordHash != null; }
+
     public boolean checkPassword(String password)
     {
         if (this.passwordHash == null || password == null || password.getBytes(StandardCharsets.UTF_8).length >72 )

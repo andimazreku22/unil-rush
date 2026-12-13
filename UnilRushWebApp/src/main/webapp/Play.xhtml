@@ -111,6 +111,15 @@
                         <br/>
                         <p:commandButton value="Abandonner" action="#{playBean.abandon}" update="@form"
                                          rendered="#{playBean.currentRun.status eq 'IN_PROGRESS'}"/>
+                        <h3>Historique de la partie</h3>
+                        <p:dataTable value="#{playBean.events}" var="event" rows="5" paginator="true"
+                                     rendered="#{not empty playBean.events}">
+                            <p:column headerText="#"><h:outputText value="#{event.sequenceNo}"/></p:column>
+                            <p:column headerText="Événement" style="width: 40%; white-space: normal; overflow-wrap: anywhere;"><h:outputText value="#{event.type}"/></p:column>
+                            <p:column headerText="Jour"><h:outputText value="#{event.day}"/></p:column>
+                            <p:column headerText="Score"><h:outputText value="#{event.score}"/></p:column>
+                            <p:column headerText="Statut"><h:outputText value="#{event.status}"/></p:column>
+                        </p:dataTable>
                     </p:panel>
                 </p:outputPanel>
             </h:form>

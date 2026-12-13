@@ -1,7 +1,7 @@
+name: unil-rush-phase3
 services:
   db:
     image: mysql:8.0
-    container_name: mysql8-db
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: soaroot
@@ -9,39 +9,30 @@ services:
       MYSQL_USER: buddy
       MYSQL_PASSWORD: soar
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3310:3306"
     volumes:
       - mysql_data:/var/lib/mysql
-      # Mount optional initial SQL schema/scripts:
-      # - ./init-db:/docker-entrypoint-initdb.d
+      - ./init-db:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
-      interval: 10s
+      test: ["CMD", "mysql", "--protocol=TCP", "-h", "127.0.0.1", "-u", "buddy", "-psoar", "-D", "studybuddy", "-e", "SELECT 1 FROM run_events LIMIT 1"]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 30
+      start_period: 20s
 
   payara:
     image: payara/server-full:latest
-    container_name: payara-full
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
-    command: ["--debug"]
     ports:
-      - "8080:8080"   # HTTP application listener
-      - "8181:8181"   # HTTPS listener
-      - "4848:4848"   # Payara Admin Console
-      - "9009:9009"   # JVM Remote Debugger (JDWP)
-      - "8686:8686"   # JMX remote port (optional, useful for IDE JMX management)
+      - "127.0.0.1:8085:8080"
+      - "127.0.0.1:4849:4848"
     volumes:
-          - ./deployments:/opt/payara/deployments
-          - ./libs/mysql-connector-java-8.0.26.jar:/opt/payara/appserver/glassfish/domains/domain1/lib/mysql-connector-j-8.0.33.jar:ro
-          - ./config/post-boot-commands.asadmin:/opt/payara/config/post-boot-commands.asadmin:ro
-    environment:
-          - ADMIN_USER=admin
-          - ADMIN_PASSWORD=adminpassword
-          - JVM_ARGS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:9009
+      - ./deployments:/opt/rush-wars:ro
+      - ./libs/mysql-connector-java-8.0.26.jar:/opt/payara/appserver/glassfish/domains/domain1/lib/mysql-connector-java-8.0.26.jar:ro
+      - ./config/post-boot-commands.asadmin:/opt/payara/config/post-boot-commands.asadmin:ro
 
 volumes:
   mysql_data:

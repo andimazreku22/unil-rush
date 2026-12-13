@@ -1,17 +1,34 @@
 package unil.rush.domain;
 
+import jakarta.persistence.*;
+import java.io.Serializable;
 import java.util.UUID;
 
 import static unil.rush.domain.RunStatus.ABANDONED;
 import static unil.rush.domain.RunStatus.IN_PROGRESS;
 
-public class Run {
-    private UUID runID;
+@Entity
+@Table(name = "runs")
+public class Run implements Serializable {
+    @Id
+    @Column(name = "run_id", length = 36)
+    private String runID;
+    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @JoinColumn(name = "player_id", nullable = false)
+    private Player player;
+    @Transient
     private UUID playerID;
+    @Column(nullable = false)
     private int day;
+    @Column(nullable = false)
     private int warnings;
+    @Column(nullable = false)
     private int score;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
     private RunStatus status;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "defeat_cause", length = 20)
     private DefeatCause defeatCause;
 
     public Run(UUID playerID) {
@@ -45,15 +62,15 @@ public class Run {
     }
 
     public UUID getRunID() {
-        return (runID);
+        return runID == null ? null : UUID.fromString(runID);
     }
 
     public UUID getPlayerID() {
-        return (playerID);
+        return player == null ? playerID : player.getPlayerID();
     }
 
     public void setRunID(UUID runID) {
-        this.runID = runID;
+        this.runID = runID == null ? null : runID.toString();
     }
 
     public void setDay(int day) {
@@ -72,6 +89,13 @@ public class Run {
         if (playerID == null)
             throw new IllegalArgumentException("The playerID can not be null");
         this.playerID = playerID;
+    }
+
+    public void attachPlayer(Player player) {
+        if (player == null || player.getPlayerID() == null)
+            throw new IllegalArgumentException("A persisted player is required");
+        this.player = player;
+        this.playerID = player.getPlayerID();
     }
 
     public void addWarning() {

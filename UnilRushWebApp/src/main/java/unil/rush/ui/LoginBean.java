@@ -4,6 +4,7 @@ package unil.rush.ui;
 import jakarta.enterprise.context.SessionScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
+import jakarta.faces.context.FacesContext;
 import unil.rush.client.UnilRushClient;
 import unil.rush.domain.Faculty;
 import unil.rush.domain.Player;
@@ -26,6 +27,8 @@ public class LoginBean implements Serializable {
 
     public String login()
     {
+        if (currentPlayer != null)
+            return "Menu?faces-redirect=true";
         Player player = client.login(username,password);
         if (player == null) {
             message = "Connexion refusée, nom d'utilisateur ou mot de passe faux";
@@ -70,6 +73,7 @@ public class LoginBean implements Serializable {
         username = null;
         password = null;
         message = null;
+        FacesContext.getCurrentInstance().getExternalContext().invalidateSession();
         return ("index?faces-redirect=true");
     }
 }

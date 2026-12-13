@@ -13,6 +13,8 @@ import unil.rush.domain.DefeatCause;
 import unil.rush.domain.Faculty;
 import unil.rush.domain.Player;
 import unil.rush.domain.Run;
+import unil.rush.domain.RunEvent;
+import unil.rush.domain.WarningCause;
 import unil.rush.domain.Weather;
 
 import java.util.HashMap;
@@ -81,7 +83,15 @@ public class UnilRushClient {
     }
     public Run addWarning(UUID runId)
     {
-        Response response = runsTarget.path(runId.toString()).path("warnings")
+        return addWarning(runId, null);
+    }
+
+    public Run addWarning(UUID runId, WarningCause cause)
+    {
+        WebTarget target = runsTarget.path(runId.toString()).path("warnings");
+        if (cause != null)
+            target = target.queryParam("cause", cause);
+        Response response = target
                 .request(MediaType.APPLICATION_JSON)
                 .post(null);
 
@@ -137,6 +147,13 @@ public class UnilRushClient {
             return (response.readEntity(Run.class));
         else
             return (null);
+    }
+
+    public List<RunEvent> getRunEvents(UUID runID)
+    {
+        return runsTarget.path(runID.toString()).path("events")
+                .request(MediaType.APPLICATION_JSON)
+                .get(new GenericType<List<RunEvent>>() {});
     }
 
     public List<Run> getLeaderboard()
