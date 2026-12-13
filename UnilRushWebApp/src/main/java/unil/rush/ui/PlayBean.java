@@ -3,9 +3,12 @@ package unil.rush.ui;
 import jakarta.enterprise.context.SessionScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
+import org.primefaces.PrimeFaces;
 import unil.rush.client.UnilRushClient;
 import unil.rush.domain.DefeatCause;
 import unil.rush.domain.Run;
+import unil.rush.domain.RunStatus;
+import unil.rush.domain.Weather;
 
 import java.io.Serializable;
 import java.util.UUID;
@@ -20,11 +23,21 @@ public class PlayBean implements Serializable {
     private LoginBean loginBean;
 
     private Run currentRun;
+    private Weather weather;
     private String message;
-    private DefeatCause selectedCause;
+    // le jeu (tout est dans Jeu.java)
+    private Jeu jeu = new Jeu();
 
     public Run getCurrentRun() {
         return currentRun;
+    }
+
+    public Jeu getJeu() {
+        return jeu;
+    }
+
+    public Weather getWeather() {
+        return weather;
     }
 
     public String getMessage() {
@@ -41,7 +54,10 @@ public class PlayBean implements Serializable {
         else
         {
             currentRun = run;
+            // la météo c'est juste pour le décor
+            weather = client.getWeather();
             message = null;
+            jeu.preparerJournee(currentRun, weather);
         }
 
     }
@@ -52,65 +68,112 @@ public class PlayBean implements Serializable {
 
     }
 
-    public void warning()
+    // le p:poll de Play.xhtml appelle sa toutes les 16 ms
+    public void tick()
     {
-        Run run = client.addWarning(currentRun.getRunID());
-        if(run == null)
-            message = "impossible d'ajouter un warning";
-        else
+        if (!jeu.isEnJeu() || jeu.isEnPause())
+            return;
+        String evenement = jeu.avancer();
+        if (!evenement.equals(""))
         {
-            currentRun = run;
-            message = null;
+            // on dit au serveur ce qui s'est passé
+            if (evenement.equals("arrive") && jeu.isEnRetard())
+                warning();
+            if (evenement.equals("chope"))
+                warning();
+            if (evenement.equals("trou"))
+                fell();
+            if (evenement.equals("gagne"))
+                dayWon();
+            // apres soit c'est fini, soit apres le "Bien joué" on passe au jour suivant
+            if (currentRun == null || currentRun.getStatus() != RunStatus.IN_PROGRESS)
+                jeu.finDePartie(currentRun);
+            else if (evenement.equals("jourSuivant"))
+                jeu.preparerJournee(currentRun, weather);
+            PrimeFaces.current().ajax().update("jeuForm:tableau", "jeuForm:message");
         }
+        // on redessine l'ecran
+        PrimeFaces.current().ajax().update("jeuForm:ecran");
     }
-    public void nextDay()
+
+    // quand on appuie sur espace (p:hotkey)
+    public void espace()
     {
+        jeu.espace();
+    }
+
+    // bouton Pause ou touche P
+    public void pause()
+    {
+        jeu.pause();
+    }
+
+    // la barre est pleine au cours -> jour gagné
+    public void dayWon()
+    {
+        if (currentRun == null)
+            return;
         Run run = client.nextDay(currentRun.getRunID());
         if(run == null)
-            message = "impossible de passer un jour";
+            problemeServeur("impossible de passer un jour");
         else
         {
             currentRun = run;
             message = null;
         }
     }
-    public DefeatCause[] getCauses()
+
+    // en retard au cours ou chopé par le prof avec l'ordi (au 3e le serveur met EXPELLED)
+    public void warning()
     {
-        return new DefeatCause[] { DefeatCause.LATE, DefeatCause.CAUGHT };
+        if (currentRun == null)
+            return;
+        Run run = client.addWarning(currentRun.getRunID());
+        if(run == null)
+            problemeServeur("impossible d'ajouter un avertissement");
+        else
+        {
+            currentRun = run;
+            message = null;
+        }
+    }
+
+    // tombé dans un trou
+    public void fell()
+    {
+        if (currentRun == null)
+            return;
+        Run run = client.lose(currentRun.getRunID(), DefeatCause.FELL);
+        if(run == null)
+            problemeServeur("impossible de perdre cette partie");
+        else
+        {
+            currentRun = run;
+            message = null;
+        }
     }
 
     public void abandon()
     {
+        if (currentRun == null)
+            return;
         Run run = client.abandon(currentRun.getRunID());
         if(run == null)
-            message = "impossible d'abandonner cette partie";
+            problemeServeur("impossible d'abandonner cette partie");
         else
         {
             currentRun = run;
-            message = null;
+            // on relance direct une nouvelle partie
+            newRun();
         }
     }
 
-    public DefeatCause getSelectedCause() {
-        return selectedCause;
-    }
-
-    public void setSelectedCause(DefeatCause selectedCause) {
-        this.selectedCause = selectedCause;
-    }
-
-    public void lose()
+    // si le serveur connait plus la partie on l'oublie
+    private void problemeServeur(String texte)
     {
-        Run run = client.lose(currentRun.getRunID(), selectedCause);
-        if(run == null)
-            message = "impossible de perdre cette partie de cette cause";
-        else
-        {
-            currentRun = run;
-            message = null;
-        }
+        message = texte + " : relance une nouvelle partie";
+        currentRun = null;
+        jeu.finDePartie(null);
     }
 
 }
-
-

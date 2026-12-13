@@ -18,51 +18,101 @@
         </p:panel>
 
         <p:panel style="width: 600px;">
-            <h:form>
+            <h:form id="jeuForm">
+                <!-- espace pour partir et sauter (et pour l'ordi au cours) -->
+                <p:hotkey bind="space" action="#{playBean.espace}" process="@this" global="false"/>
+                <!-- P pour mettre pause -->
+                <p:hotkey bind="p" action="#{playBean.pause}" process="@this" global="false" update="ecran boutonPause"/>
+                <!-- le jeu avance toutes les 16 ms (genre 60 images par seconde) -->
+                <p:poll interval="16" intervalType="millisecond" listener="#{playBean.tick}"
+                        process="@this" global="false"/>
+
                 <p:commandButton value="Nouvelle partie" action="#{playBean.newRun}" update="@form"/>
+                <p:commandButton id="boutonPause" value="#{playBean.jeu.enPause ? 'Reprendre' : 'Pause'}"
+                                 action="#{playBean.pause}" update="@form" style="margin-left: 8px;"/>
                 <br/>
-                <p:outputLabel value="#{playBean.message}"/>
+                <p:outputLabel id="message" value="#{playBean.message}"/>
                 <br/>
-                <p:panel rendered="#{playBean.currentRun != null}">
-                    <p:panelGrid columns="3" styleClass="ui-panelgrid-blank" style="width: 100%; margin: 20px 0;">
-                        <p:card title="Jour" style="text-align: center;">
-                            <p:outputLabel value="#{playBean.currentRun.day}"
-                                           style="font-size: 1.8em; font-weight: bold;"/>
-                        </p:card>
+                <p:outputLabel value="Espace pour sauter, P pour faire pause. Pars du M1 et arrive à Internef avant le cours de 08:15, sinon c'est un avertissement !"
+                               style="display: block; margin: 8px 0 4px 0;"/>
+                <p:outputLabel value="En cours : Espace pour ouvrir / fermer ton ordi. Remplis la barre de chargement sans te faire choper par le prof, sinon c'est aussi un avertissement (3 = renvoyé) !"
+                               style="display: block; margin: 0 0 8px 0;"/>
 
-                        <p:card title="Score" style="text-align: center;">
-                            <p:outputLabel value="#{playBean.currentRun.score}"
-                                           style="font-size: 1.8em; font-weight: bold;"/>
-                        </p:card>
+                <!-- le jeu : l'image est faite en java (Jeu.java) et le texte on l'écrit par dessus -->
+                <h:panelGroup id="ecran" layout="block"
+                              style="position: relative; width: 560px; height: 260px; margin: 0 auto; overflow: hidden; border: 1px solid #555; border-radius: 4px; text-align: left; color: white; font-family: 'Segoe UI', sans-serif;">
+                    <img src="#{playBean.jeu.image}" width="560" height="260" alt="UNIL Rush" style="display: block;"/>
+                    <h:panelGroup rendered="#{not playBean.jeu.enClasse}">
+                        <span style="position: absolute; left: #{playBean.jeu.positionPlaqueM1}px; top: 196px; width: 28px; line-height: 16px; text-align: center; font-size: 12px; font-weight: bold;">M1</span>
+                        <span style="position: absolute; left: #{playBean.jeu.positionPanneau}px; top: 144px; width: 88px; line-height: 24px; text-align: center; font-size: 16px; font-weight: bold;">Internef</span>
+                    </h:panelGroup>
+                    <!-- dans la salle : le titre du cours au tableau (genre à la craie) -->
+                    <h:panelGroup rendered="#{playBean.jeu.enClasse}">
+                        <span style="position: absolute; left: 136px; top: 45px; width: 288px; line-height: 18px; text-align: center; font-size: 15px; color: #e8eee8; font-family: 'Segoe Print', 'Comic Sans MS', cursive;">Software Architectures</span>
+                    </h:panelGroup>
 
-                        <p:card title="Statut" style="text-align: center;">
-                            <p:tag value="En cours" severity="success"
-                                   rendered="#{playBean.currentRun.status eq 'IN_PROGRESS'}"/>
-                            <p:tag value="Perdue" severity="danger"
-                                   rendered="#{playBean.currentRun.status eq 'LOST'}"/>
-                            <p:tag value="Abandonnée" severity="warning"
-                                   rendered="#{playBean.currentRun.status eq 'ABANDONED'}"/>
-                        </p:card>
-                    </p:panelGrid>
-                    <p:commandButton value="Jour suivant" action="#{playBean.nextDay}" update="@form"/>
-                    <br/>
-                    <p:outputLabel value="Avertissements : #{playBean.currentRun.warnings} / 3"
-                                   style="display: block; font-weight: bold; margin: 16px 0 8px 0;"/>
-                    <p:progressBar value="#{playBean.warningPercent}"
-                                   labelTemplate=""
-                                   displayOnly="true" style="width: 300px; height: 14px;"/>
-                    <br/>
-                    <p:commandButton value="Recevoir un avertissement" action="#{playBean.warning}" update="@form"/>
-                    <br/>
-                    <br/><br/>
-                    <p:outputLabel value="Cause de la défaite :"/>
-                    <p:selectOneRadio value="#{playBean.selectedCause}">
-                        <f:selectItems value="#{playBean.causes}"/>
-                    </p:selectOneRadio>
-                    <p:commandButton value="Perdre" action="#{playBean.lose}" update="@form"/>
-                    <br/><br/>
-                    <p:commandButton value="Abandonner" action="#{playBean.abandon}" update="@form"/>
-                </p:panel>
+                    <!-- en haut pendant la course : jour, heure, météo et la barre M1 -> Internef -->
+                    <h:panelGroup layout="block" rendered="#{playBean.jeu.afficherInfos and not playBean.jeu.enClasse}"
+                                  style="position: absolute; left: 0; top: 0; width: 560px; height: 30px; line-height: 30px; background: rgba(0, 0, 0, 0.45); font-size: 14px; font-weight: bold;">
+                        <span style="position: absolute; left: 10px;">Jour #{playBean.jeu.jour}</span>
+                        <span style="position: absolute; left: 75px; color: #{playBean.jeu.heureRouge ? '#ff7b7b' : 'white'};">Heure : #{playBean.jeu.heure}</span>
+                        <span style="position: absolute; left: 185px;">#{playBean.jeu.nomMeteo}</span>
+                        <span style="position: absolute; left: 262px;">M1</span>
+                        <span style="position: absolute; left: 290px; top: 11px; width: 180px; height: 9px; background: rgba(255, 255, 255, 0.3);"></span>
+                        <span style="position: absolute; left: 290px; top: 11px; width: #{playBean.jeu.largeurBarre}px; height: 9px; background: #ffd700;"></span>
+                        <span style="position: absolute; left: 478px;">Internef</span>
+                    </h:panelGroup>
+
+                    <!-- en haut pendant le cours : ce que fait le prof + la barre de chargement -->
+                    <h:panelGroup layout="block" rendered="#{playBean.jeu.afficherInfos and playBean.jeu.enClasse}"
+                                  style="position: absolute; left: 0; top: 0; width: 560px; height: 30px; line-height: 30px; background: rgba(0, 0, 0, 0.45); font-size: 14px; font-weight: bold;">
+                        <span style="position: absolute; left: 10px;">Jour #{playBean.jeu.jour}</span>
+                        <span style="position: absolute; left: 75px; color: #{playBean.jeu.couleurProf};">#{playBean.jeu.texteProf}</span>
+                        <span style="position: absolute; left: 210px;">#{playBean.jeu.texteOrdi}</span>
+                        <span style="position: absolute; left: 300px; top: 11px; width: 160px; height: 9px; background: rgba(255, 255, 255, 0.3);"></span>
+                        <span style="position: absolute; left: 300px; top: 11px; width: #{playBean.jeu.largeurChargement}px; height: 9px; background: #35c759;"></span>
+                        <span style="position: absolute; left: 470px;">#{playBean.jeu.pourcentage} %</span>
+                    </h:panelGroup>
+
+                    <h:panelGroup layout="block" rendered="#{playBean.jeu.afficherMessage}"
+                                  style="position: absolute; left: 50px; top: #{playBean.jeu.hautMessage}px; width: 460px; height: 80px; background: rgba(0, 0, 0, 0.55); text-align: center;">
+                        <div style="margin-top: 14px; font-size: 20px; font-weight: bold;">#{playBean.jeu.ligne1}</div>
+                        <div style="margin-top: 6px; font-size: 15px;">#{playBean.jeu.ligne2}</div>
+                    </h:panelGroup>
+                </h:panelGroup>
+
+                <p:outputPanel id="tableau">
+                    <p:panel rendered="#{playBean.currentRun != null}" style="margin-top: 15px;">
+                        <p:panelGrid columns="3" styleClass="ui-panelgrid-blank" style="width: 100%; margin: 10px 0;">
+                            <p:card title="Jour" style="text-align: center;">
+                                <p:outputLabel value="#{playBean.currentRun.day}"
+                                               style="font-size: 1.8em; font-weight: bold;"/>
+                            </p:card>
+
+                            <p:card title="Score" style="text-align: center;">
+                                <p:outputLabel value="#{playBean.currentRun.score}"
+                                               style="font-size: 1.8em; font-weight: bold;"/>
+                            </p:card>
+
+                            <p:card title="Statut" style="text-align: center;">
+                                <p:tag value="En cours" severity="success"
+                                       rendered="#{playBean.currentRun.status eq 'IN_PROGRESS'}"/>
+                                <p:tag value="Perdue" severity="danger"
+                                       rendered="#{playBean.currentRun.status eq 'LOST'}"/>
+                                <p:tag value="Abandonnée" severity="warning"
+                                       rendered="#{playBean.currentRun.status eq 'ABANDONED'}"/>
+                            </p:card>
+                        </p:panelGrid>
+                        <p:outputLabel value="Avertissements : #{playBean.currentRun.warnings} / 3"
+                                       style="display: block; font-weight: bold; margin: 16px 0 8px 0;"/>
+                        <p:progressBar value="#{playBean.warningPercent}"
+                                       labelTemplate=""
+                                       displayOnly="true" style="width: 300px; height: 14px;"/>
+                        <br/>
+                        <p:commandButton value="Abandonner" action="#{playBean.abandon}" update="@form"
+                                         rendered="#{playBean.currentRun.status eq 'IN_PROGRESS'}"/>
+                    </p:panel>
+                </p:outputPanel>
             </h:form>
             <br/>
             <p:link value="Retour au menu" outcome="Menu"/>
